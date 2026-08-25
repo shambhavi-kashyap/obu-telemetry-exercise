@@ -1,8 +1,6 @@
 # JT/T 808 — protocol reference for this exercise
 
-Part of the protocol required for the exercise. It is not the whole protocol.
-
-Read the last section, **Known gaps**, before you start.
+Relevant parts of the protocol required for the exercise. Read the last section, **Known gaps**, before you start.
 
 ---
 
@@ -26,9 +24,7 @@ All multi-byte integers are **big-endian**.
 | Serial | Message serial number, incremented by the device. |
 | Check | 8-bit XOR of every byte from the first byte of the message id through the last byte of the body. The markers are excluded and the check byte itself is excluded. |
 
-The check code is computed over the message as the protocol layer sees it, which
-is not necessarily byte-for-byte how it appears between the two markers in the
-log.
+The check code is computed over the message as the protocol layer sees it. Note that the messages in the log are different from what the protocol layer sees.
 
 ## Messages sent by the device
 
