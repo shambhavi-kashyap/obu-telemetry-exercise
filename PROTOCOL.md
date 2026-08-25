@@ -1,7 +1,6 @@
 # JT/T 808 — protocol reference for this exercise
 
-Extracted from the vendor's *OBU to Server Communication Details*, Rev 1.7. It is
-enough to do the exercise. It is not the whole protocol.
+Part of the protocol required for the exercise. It is not the whole protocol.
 
 Read the last section, **Known gaps**, before you start.
 
