@@ -64,8 +64,10 @@ Write a parser that reads the logs and decodes the frames.
   `0x0100` (registration) and `0x0102` (authentication).
 - For `0x0200`: decode the alarm and status words into named flags, latitude and
   longitude into decimal degrees, speed, heading, altitude and the timestamp. The
-  fixed part of the body is followed by **variable-length extension items**. Parse
-  them as raw data. Decode the lines that follow `PROTOCOL.md`.
+  fixed part of the body is followed by **variable-length extension items**. Split
+  each one into its id, length and value. Decode the values for the ids that
+  `PROTOCOL.md` documents, and keep the rest as raw bytes rather than discarding
+  them.
 - Some frames in this capture are **not in the specification**, and some are not
   JT/T 808 at all. Do not crash. 
   

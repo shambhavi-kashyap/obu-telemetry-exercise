@@ -19,13 +19,69 @@ All multi-byte integers are **big-endian**.
 | Field | Notes |
 |---|---|
 | Message id | Identifies the type of the message. Message types listed below. |
-| Body attributes | Bits 0–9: body length. Bits 10–12: encryption selector. Bit 13: sub-package flag. Bits 14–15 reserved. |
+| Body attributes | Bits 0–9: body length, counted **after** unescaping. Bits 10–12: encryption selector — `0` means the body is not encrypted, `1` means it is encrypted with RSA; no other value is defined. Bit 13: sub-package flag. Bits 14–15 reserved. |
 | Device id | 6 bytes, **BCD** — two decimal digits per byte, left-padded. |
 | Serial | Message serial number, incremented by the device. |
 | Body   | The actual message. Content depends on the type of the message. |
-| Check | 8-bit XOR of every byte from the first byte of the message id through the last byte of the body. The markers are excluded and the check byte itself is excluded. The check code is computed over the message as the protocol layer sees it. Some messages written in the log can be different from what the protocol layer sees. |
+| Check | 8-bit XOR of every byte from the first byte of the message id through the last byte of the body. The markers are excluded and the check byte itself is excluded. It is computed on the **unescaped** message — see Escaping below. |
 
+### Escaping
 
+`0x7E` marks the start and end of a frame, so that value cannot be allowed to
+appear anywhere inside one. The sender therefore substitutes two bytes for it
+before transmitting, and because the substitute marker `0x7D` now needs
+protecting too, it gets the same treatment:
+
+| Real byte | Sent on the wire as |
+|---|---|
+| `0x7E` | `0x7D 0x02` |
+| `0x7D` | `0x7D 0x01` |
+
+The receiver reverses this. **Unescape first, then do everything else.** The
+check code, the body length in the body attributes, and every field offset in
+this document all refer to the unescaped message. If you compute the check code
+over the bytes exactly as they appear in the log, it will fail on every frame
+that contains an escape.
+
+A heartbeat with no escaping in it, to establish the baseline:
+
+```
+7E 0002 0000 008800000001 00BC 37 7E
+   ^msg ^attr ^device     ^ser  ^check
+
+message id 0x0002, body length 0, device 008800000001, serial 0x00BC
+XOR of 0002 0000 008800000001 00BC = 0x37, which matches the check byte.
+```
+
+The same message type from another device, where the serial number happens to be
+`0x007E`:
+
+```
+wire bytes       : 7E 0002 0000 008800000003 00 7D 02 F7 7E
+after unescaping :    0002 0000 008800000003 00 7E    F7
+
+The serial number is 0x007E. That 0x7E byte was sent as 7D 02 so it could
+not be mistaken for a frame marker.
+
+XOR over 0002 0000 008800000003 007E = 0xF7, matching the check byte.
+Over the raw wire bytes you would get 0xF6 instead, and the frame would
+look corrupt.
+```
+
+The check byte itself gets escaped when it needs to be, so a frame can legitimately
+end with `7D 01 7E`:
+
+```
+wire bytes       : 7E 0002 0000 008800000004 00F3 7D 01 7E
+after unescaping :    0002 0000 008800000004 00F3 7D
+
+Here the check byte is 0x7D, sent as 7D 01. Counting backwards from the
+closing marker to find it would give you 0x01, which is wrong.
+```
+
+Two consequences worth planning for: the length of a frame on the wire is not the
+length of the message, and you cannot locate the check byte by counting backwards
+from the closing marker until after you have unescaped.
 
 ## Messages Types
 
@@ -147,17 +203,29 @@ findings — they are different claims about what the vendor knows.
 
 ## Known gaps
 
-This extract, and the vendor document behind it, are not complete or fully
-correct. Specifically:
+This extract is not the whole protocol, and it does not perfectly describe the
+device that produced these captures. Specifically:
 
-- **Rev 1.7 has at least one significant omission at the transport layer.** It
-  affects most of the frames in this capture. If your check codes fail on a large
-  fraction of frames, or your parser loses sync partway through a frame, the
-  problem is in the transport and not in your arithmetic.
-- Several worked examples in the vendor document do not reproduce against its own
-  field tables.
-- The capture also contains message ids and data that is **not JT/T 808 at all**, from sources
-  on the internet that found the listening port. Your parser has to handle those.
+- **This document describes more than the device actually sends.** Several
+  documented extension items never appear in these captures, and most of the
+  documented status and alarm bits are never set. A code path the data never
+  exercises is a code path you have not tested — say so in `NOTES.md` rather
+  than assuming it works.
+- **The device sends things this document does not describe.** That includes
+  extension item ids that fall outside both the reserved ranges and the custom
+  area, and message ids that appear in no vendor document we hold. Decide what
+  your parser does with them and record the decision. As noted above, "the
+  document reserves this id" and "the document has never heard of this id" are
+  different findings.
+- **Not everything arriving on this port is JT/T 808.** `data/day1/capture-14.log`
+  contains records from hosts on the internet that found the listening port open.
+  They are not frames and must not be decoded as frames. Note that they do
+  contain `0x7E` bytes, so a parser that scans for markers without validating
+  what it finds will happily sync onto them. The two day 2 captures do not
+  contain this traffic.
+- **Some of the anomalies in the data are real.** Not every value that looks
+  wrong is a bug in your parser. Where something decodes consistently but reads
+  implausibly, treat it as a property of the fleet and write it down.
 
 Where the document and the data disagree, **the data wins**. Note it in
 `NOTES.md` when it happens; those notes are part of what we are assessing.
