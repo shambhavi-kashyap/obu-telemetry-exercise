@@ -43,11 +43,18 @@ the following line, as hex. Lines like `Monitor success` are the collector's own
 logs and can be ignored. 
 
 Device identifiers, IP addresses, SIM ICCIDs and number plates have been replaced
-with consistent pseudonyms. Nothing else has been touched: the timing, the frame
-contents, the ordering and every anomaly are exactly as captured.
+with consistent pseudonyms. The timing, the ordering, the frame structure and
+every anomaly are otherwise exactly as captured.
 
-`PROTOCOL.md` in this repo is the protocol reference. Read its "Known gaps"
-section before you start.
+One consequence worth knowing up front: the `0x0100` registration bodies decode
+to all zeros — every identifying field in them is blank. That is expected, and
+most likely a side effect of the anonymisation above rather than anything the
+device did. Decode them anyway; just do not read the empty result as a fault in
+your parser.
+
+`PROTOCOL.md` is the protocol reference. Frame layout, escaping, the message
+list, the field tables and the extension items are all defined there, and this
+README does not repeat them. Read its "Known gaps" section before you start.
 
 ---
 
@@ -55,21 +62,20 @@ section before you start.
 
 Write a parser that reads the logs and decodes the frames.
 
-- Frames are delimited by `0x7E`. Decode the header — message ID, body
-  properties, device identifier, serial number — and the body.
+- Decode every frame into its header fields and body, following the frame layout
+  in `PROTOCOL.md`.
 - **Verify the check code.** Report frames that fail it. Do not silently drop
   them and do not silently accept them.
-- Decode the bodies of at least `0x0200` (location), `0x0002` (heartbeat),
-  `0x0100` (registration) and `0x0102` (authentication).
-- For `0x0200`: decode the alarm and status words into named flags, latitude and
-  longitude into decimal degrees, speed, heading, altitude and the timestamp. The
-  fixed part of the body is followed by **variable-length extension items**. Split
-  each one into its id, length and value. Decode the values for the ids that
+- Decode the bodies of at least `0x0002`, `0x0100`, `0x0102` and `0x0200`.
+- For `0x0200`, go further than raw values: expand the alarm and status words
+  into named flags, and convert the coordinates to decimal degrees. Split the
+  extension items into id, length and value, decode the values for the ids that
   `PROTOCOL.md` documents, and keep the rest as raw bytes rather than discarding
   them.
-- Some frames in this capture are **not in the specification**, and some are not
-  JT/T 808 at all. Do not crash. 
-  
+- Survive everything described under "Known gaps" in `PROTOCOL.md`, including
+  ids that appear in no specification and records that are not JT/T 808 at all.
+  Do not crash.
+
 At the end of a run your parser should be able to tell us, for the whole dataset:
 how many frames it saw, how many it decoded, how many failed the check code, and
 how many bytes it could not account for. **Every byte should be either decoded or
