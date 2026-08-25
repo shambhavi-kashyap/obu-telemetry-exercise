@@ -134,5 +134,4 @@ commit.
 - **Do not fabricate.** If you could not decode something, write that down. "I
   looked for X and it is not there" is worth more to us than a confident guess,
   and we score it that way.
-- Questions are welcome. Send them; asking a good one is a positive signal, not a
-  negative one.
+- Questions are welcome. 
