@@ -1,6 +1,6 @@
 # JT/T 808 — protocol reference for this exercise
 
-Relevant parts of the protocol required for the exercise. Read the last section, **Known gaps**, before you start.
+Relevant parts of the protocol required for the exercise. Please read the last section, **Known gaps** also.
 
 ---
 
@@ -18,15 +18,16 @@ All multi-byte integers are **big-endian**.
 
 | Field | Notes |
 |---|---|
-| Message id | See the message list below. |
+| Message id | Identifies the type of the message. Message types listed below. |
 | Body attributes | Bits 0–9: body length. Bits 10–12: encryption selector. Bit 13: sub-package flag. Bits 14–15 reserved. |
 | Device id | 6 bytes, **BCD** — two decimal digits per byte, left-padded. |
 | Serial | Message serial number, incremented by the device. |
-| Check | 8-bit XOR of every byte from the first byte of the message id through the last byte of the body. The markers are excluded and the check byte itself is excluded. |
+| Body   | The actual message. Content depends on the type of the message. |
+| Check | 8-bit XOR of every byte from the first byte of the message id through the last byte of the body. The markers are excluded and the check byte itself is excluded. The check code is computed over the message as the protocol layer sees it. Some messages written in the log can be different from what the protocol layer sees. |
 
-The check code is computed over the message as the protocol layer sees it. Note that the messages in the log are different from what the protocol layer sees.
 
-## Messages sent by the device
+
+## Messages Types
 
 | Id | Name | Body |
 |---|---|---|
@@ -155,9 +156,8 @@ correct. Specifically:
   problem is in the transport and not in your arithmetic.
 - Several worked examples in the vendor document do not reproduce against its own
   field tables.
-- The device sends message ids that appear in no vendor document we hold.
-- The capture also contains traffic that is **not JT/T 808 at all**, from sources
-  on the internet that found the listening port. Your parser has to cope.
+- The capture also contains message ids and data that is **not JT/T 808 at all**, from sources
+  on the internet that found the listening port. Your parser has to handle those.
 
 Where the document and the data disagree, **the data wins**. Note it in
 `NOTES.md` when it happens; those notes are part of what we are assessing.
