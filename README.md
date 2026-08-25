@@ -15,7 +15,7 @@ Your job is to build the first slice of the platform that parses that data, stor
 
 Submit what you have in 3 days with a `NOTES.md` saying what you would do
 next. An honest partial submission scores higher than a padded complete one.
-we would much rather see three things done properly than seven done loosely.
+We would much rather see three things done properly than seven done loosely.
 
 Use any language, database and charting library you like. The only requirement is
 that we can run it from your README on a clean machine.
@@ -53,8 +53,7 @@ device did. Decode them anyway; just do not read the empty result as a fault in
 your parser.
 
 `PROTOCOL.md` is the protocol reference. Frame layout, escaping, the message
-list, the field tables and the extension items are all defined there, and this
-README does not repeat them. Read its "Known gaps" section before you start.
+list, the field tables and the extension items are all defined there.
 
 ---
 
@@ -72,9 +71,6 @@ Write a parser that reads the logs and decodes the frames.
   extension items into id, length and value, decode the values for the ids that
   `PROTOCOL.md` documents, and keep the rest as raw bytes rather than discarding
   them.
-- Survive everything described under "Known gaps" in `PROTOCOL.md`, including
-  ids that appear in no specification and records that are not JT/T 808 at all.
-  Do not crash.
 
 At the end of a run your parser should be able to tell us, for the whole dataset:
 how many frames it saw, how many it decoded, how many failed the check code, and
