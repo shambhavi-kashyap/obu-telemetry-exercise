@@ -1,12 +1,11 @@
 # OBU telemetry — engineering exercise
 
-There is a fleet of roughly 3000 city buses that is running for daily commute. Every bus carries a small device called OBU (on-board unit)
+A city bus in India carries a small device called OBU (on-board unit)
 that transmits data in using the **JT/T 808** protocol, over a plain TCP
 connection to a back-end server.
 
 The directory `data/` contains actual data from real buses on two days.
-Your job is to build the first slice of the platform that turns those bytes into
-something an operations person can actually look at.
+Your job is to build the first slice of the platform that parses that data, stores it and renders a basic dashboard for that data.
 
 ---
 
@@ -15,7 +14,7 @@ something an operations person can actually look at.
 **3 days.** 
 
 Submit what you have in 3 days with a `NOTES.md` saying what you would do
-next. An honest partial submission scores higher than a padded complete one, and
+next. An honest partial submission scores higher than a padded complete one.
 we would much rather see three things done properly than seven done loosely.
 
 Use any language, database and charting library you like. The only requirement is
