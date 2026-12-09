@@ -1,0 +1,144 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>OBU Telemetry Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 2rem; background: #f8fafc; color: #0f172a; }
+    h1 { margin-bottom: 0.25rem; }
+    .subtitle { color: #475569; margin-bottom: 1.5rem; font-size: 0.95rem; }
+    .card { background: white; border-radius: 8px; padding: 1.5rem; margin-bottom: 1.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    .controls { display: flex; gap: 1rem; margin-bottom: 1rem; align-items: center; flex-wrap: wrap; }
+    select { padding: 0.45rem 0.7rem; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 0.95rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 0.55rem 0.6rem; border-bottom: 1px solid #e2e8f0; }
+    th { background: #f1f5f9; font-weight: 600; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .note { font-size: 0.82rem; color: #64748b; margin-top: 0.5rem; }
+  </style>
+</head>
+<body>
+  <h1>City Bus OBU Telemetry (JT/T 808)</h1>
+  <div class="subtitle">Parsed, deduplicated telemetry frames and per-device diagnostics</div>
+
+  <div class="card">
+    <h2>Telemetry Time Series</h2>
+    <div class="controls">
+      <label>Device: <select id="deviceSelect"></select></label>
+      <label>Metric:
+        <select id="metricSelect">
+          <option value="speed_kmh">Speed (km/h)</option>
+          <option value="direction_deg">Heading / Direction (deg)</option>
+          <option value="altitude_m">Altitude (m)</option>
+          <option value="mileage_km">Odometer Mileage (km)</option>
+          <option value="gnss_satellites">GNSS Satellites (null = unmeasured)</option>
+          <option value="wireless_rssi">Wireless RSSI (null = unmeasured)</option>
+        </select>
+      </label>
+    </div>
+    <canvas id="tsChart" height="85"></canvas>
+    <div class="note">Note: Missing/unmeasured fields remain <code>null</code> (rendered as line gaps) rather than coerced to <code>0</code>.</div>
+  </div>
+  <div class="card">
+    <h2>Per-Device Summary</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Device ID</th>
+          <th class="num">Received</th>
+          <th class="num">Stored</th>
+          <th class="num">Dups Suppressed</th>
+          <th class="num">Checksum Fail</th>
+          <th>First Seen (UTC)</th>
+          <th>Last Seen (UTC)</th>
+          <th class="num">0x0200</th>
+          <th class="num">0x0002</th>
+          <th class="num">0x0100</th>
+          <th class="num">0x0102</th>
+          <th class="num">0x0B12</th>
+          <th class="num">Other</th>
+        </tr>
+      </thead>
+      <tbody id="summaryBody"></tbody>
+    </table>
+  </div>
+
+  <script>
+    let chart;
+
+    async function loadSummary() {
+      const res = await fetch('/api/summary');
+      const rows = await res.json();
+      const tbody = document.getElementById('summaryBody');
+      const select = document.getElementById('deviceSelect');
+
+      tbody.innerHTML = '';
+      select.innerHTML = '';
+
+      rows.forEach(r => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><code>${r.device_id}</code></td>
+          <td class="num">${r.frames_received}</td>
+          <td class="num">${r.frames_stored}</td>
+          <td class="num">${r.duplicates_suppressed}</td>
+          <td class="num">${r.checksum_failures}</td>
+          <td>${r.first_seen ? r.first_seen.replace('T', ' ').slice(0, 19) : '-'}</td>
+          <td>${r.last_seen ? r.last_seen.replace('T', ' ').slice(0, 19) : '-'}</td>
+          <td class="num">${r.msg_0x0200}</td>
+          <td class="num">${r.msg_0x0002}</td>
+          <td class="num">${r.msg_0x0100}</td>
+          <td class="num">${r.msg_0x0102}</td>
+          <td class="num">${r.msg_0x0b12}</td>
+          <td class="num">${r.msg_other}</td>
+        `;
+        tbody.appendChild(tr);
+
+        if (r.msg_0x0200 > 0) {
+          const opt = document.createElement('option');
+          opt.value = r.device_id;
+          opt.textContent = `${r.device_id} (${r.msg_0x0200} location pts)`;
+          select.appendChild(opt);
+        }
+      });
+
+      if (select.value) await loadChart();
+    }
+
+    async function loadChart() {
+      const deviceId = document.getElementById('deviceSelect').value;
+      const metric = document.getElementById('metricSelect').value;
+      const res = await fetch(`/api/timeseries?device_id=${encodeURIComponent(deviceId)}&metric=${metric}`);
+      const data = await res.json();
+
+      const labels = data.map(d => d.ts ? d.ts.replace('T', ' ').slice(0, 19) : '');
+      const values = data.map(d => d.value);
+
+      if (chart) chart.destroy();
+      chart = new Chart(document.getElementById('tsChart'), {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{
+            label: `${metric} — ${deviceId}`,
+            data: values,
+            borderColor: '#2563eb',
+            backgroundColor: 'rgba(37, 99, 235, 0.1)',
+            spanGaps: false,
+            pointRadius: 2,
+            tension: 0.15
+          }]
+        },
+        options: {
+          scales: { y: { beginAtZero: true } }
+        }
+      });
+    }
+
+    document.getElementById('deviceSelect').addEventListener('change', loadChart);
+    document.getElementById('metricSelect').addEventListener('change', loadChart);
+    loadSummary();
+  </script>
+</body>
+</html>
